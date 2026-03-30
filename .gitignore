@@ -1,6 +1,4 @@
 node_modules/
 auth_info/
-uploads/
-dados.json
 bot.log
 *.log

@@ -1,0 +1,11 @@
+{
+  "problemas": [],
+  "config": {
+    "palavra_gatilho": "AJUDA",
+    "mensagem_boas_vindas": "👋 Olá! Sou o assistente de suporte técnico Maass.\nSelecione o problema abaixo:",
+    "mensagem_footer": "💬 Digite o número da opção desejada",
+    "mensagem_nao_encontrado": "❌ Opção inválida. Digite *AJUDA* para ver as opções."
+  },
+  "grupos_permitidos": [],
+  "proximo_id": 1
+}
