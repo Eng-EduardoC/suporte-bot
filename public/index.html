@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suporte Técnico - Bot WhatsApp</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #25d366, #128c7e);
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    header h1 { font-size: 20px; display: flex; align-items: center; gap: 10px; }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255,255,255,0.2);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 14px;
+    }
+    .status-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ff4444;
+      transition: background 0.3s;
+    }
+    .status-dot.conectado { background: #00e676; }
+    .status-dot.aguardando { background: #ffab00; animation: piscar 1s infinite; }
+    @keyframes piscar { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Layout ── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 24px;
+      background: white;
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .tab {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      color: #666;
+      transition: all 0.2s;
+    }
+    .tab.ativa {
+      background: #25d366;
+      color: white;
+      box-shadow: 0 2px 6px rgba(37,211,102,0.4);
+    }
+
+    .pagina { display: none; }
+    .pagina.ativa { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      border: 1px solid #e8e8e8;
+    }
+
+    /* ── QR Code ── */
+    .qr-area {
+      text-align: center;
+      padding: 30px;
+    }
+    #qr-img {
+      border: 3px solid #25d366;
+      border-radius: 12px;
+      padding: 10px;
+      background: white;
+      max-width: 280px;
+    }
+    .instrucao {
+      background: #e8f5e9;
+      border-left: 4px solid #25d366;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin: 16px 0;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    /* ── Formulário de Problema ── */
+    .form-problema {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      border: 2px dashed #25d366;
+    }
+    .form-problema h3 { color: #128c7e; margin-bottom: 16px; }
+
+    label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; }
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 10px 14px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    input[type="text"]:focus, textarea:focus { border-color: #25d366; }
+    textarea { min-height: 120px; resize: vertical; }
+
+    .row { display: flex; gap: 12px; margin-bottom: 14px; }
+    .row .campo { flex: 1; }
+
+    /* ── Botões ── */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-verde { background: #25d366; color: white; }
+    .btn-verde:hover { background: #1da851; transform: translateY(-1px); }
+    .btn-vermelho { background: #ff4444; color: white; }
+    .btn-vermelho:hover { background: #cc0000; }
+    .btn-cinza { background: #e0e0e0; color: #555; }
+    .btn-cinza:hover { background: #ccc; }
+    .btn-azul { background: #2196f3; color: white; }
+    .btn-azul:hover { background: #1565c0; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    /* ── Lista de Problemas ── */
+    .problema-item {
+      background: white;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      border-left: 4px solid #25d366;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: transform 0.1s;
+    }
+    .problema-item:hover { transform: translateX(3px); }
+    .problema-item.inativo { border-left-color: #ccc; opacity: 0.6; }
+    .problema-numero {
+      background: #25d366;
+      color: white;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .problema-item.inativo .problema-numero { background: #ccc; }
+    .problema-info { flex: 1; }
+    .problema-titulo { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+    .problema-resposta {
+      font-size: 13px;
+      color: #666;
+      white-space: pre-wrap;
+      max-height: 60px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .problema-acoes { display: flex; gap: 6px; flex-shrink: 0; }
+
+    /* ── Modal de Edição ── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .overlay.aberto { display: flex; }
+    .modal {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      width: 90%;
+      max-width: 580px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+    .modal h3 { margin-bottom: 20px; font-size: 18px; color: #128c7e; }
+    .campo-form { margin-bottom: 14px; }
+
+    /* ── Toggle ── */
+    .toggle-wrap { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+    .toggle {
+      position: relative;
+      width: 44px; height: 24px;
+    }
+    .toggle input { display: none; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      background: #ccc;
+      border-radius: 24px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    .toggle-slider:before {
+      content: '';
+      position: absolute;
+      left: 3px; top: 3px;
+      width: 18px; height: 18px;
+      background: white;
+      border-radius: 50%;
+      transition: transform 0.3s;
+    }
+    .toggle input:checked + .toggle-slider { background: #25d366; }
+    .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+    /* ── Config ── */
+    .config-grupo { margin-bottom: 20px; }
+    .config-grupo h4 { font-size: 14px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 12px; }
+
+    /* ── Preview WhatsApp ── */
+    .preview-whats {
+      background: #e5ddd5;
+      border-radius: 12px;
+      padding: 16px;
+      font-family: monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      margin-top: 12px;
+      border: 1px solid #ccc;
+    }
+    .preview-label { font-size: 12px; color: #888; margin-bottom: 6px; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #333;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 10px;
+      font-size: 14px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      z-index: 999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    #toast.visivel { opacity: 1; }
+    #toast.sucesso { background: #25d366; }
+    #toast.erro { background: #ff4444; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #aaa;
+    }
+    .empty-state span { font-size: 48px; display: block; margin-bottom: 12px; }
+
+    .drag-hint { font-size: 12px; color: #aaa; margin-bottom: 10px; }
+
+    /* ── Upload de imagem ── */
+    .upload-area {
+      border: 2px dashed #ccc;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      margin-top: 6px;
+    }
+    .upload-area:hover { border-color: #25d366; background: #f0fff4; }
+    .upload-area input[type="file"] { display: none; }
+    .upload-area p { font-size: 13px; color: #888; margin: 0; }
+
+    .thumb-wrap {
+      position: relative;
+      display: inline-block;
+      margin-top: 8px;
+    }
+    .thumb-wrap img {
+      max-width: 200px;
+      max-height: 140px;
+      border-radius: 8px;
+      border: 2px solid #25d366;
+      display: block;
+    }
+    .thumb-remove {
+      position: absolute;
+      top: -8px; right: -8px;
+      background: #ff4444;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 22px; height: 22px;
+      font-size: 13px;
+      cursor: pointer;
+      line-height: 22px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .problema-thumb {
+      width: 48px; height: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 2px solid #25d366;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📱 Suporte Técnico — Bot WhatsApp</h1>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="status-badge">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-texto">Desconectado</span>
+    </div>
+    <button onclick="sair()" style="background:rgba(255,255,255,0.15);border:none;color:white;padding:6px 14px;border-radius:20px;cursor:pointer;font-size:13px;">🚪 Sair</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="tabs">
+    <button class="tab ativa" onclick="mudarAba('conexao')">📡 Conexão</button>
+    <button class="tab" onclick="mudarAba('problemas')">📋 Problemas</button>
+    <button class="tab" onclick="mudarAba('config')">⚙️ Configurações</button>
+  </div>
+
+  <!-- ══ ABA: CONEXÃO ══════════════════════════════════════════ -->
+  <div id="aba-conexao" class="pagina ativa">
+    <div class="card qr-area" id="area-qr" style="display:none">
+      <h2 style="margin-bottom:16px;color:#128c7e">Conectar WhatsApp</h2>
+      <div class="instrucao">
+        1. Abra o WhatsApp no celular<br>
+        2. Toque em <b>⋮ Menu</b> → <b>Aparelhos conectados</b><br>
+        3. Toque em <b>Conectar um aparelho</b><br>
+        4. Escaneie o QR Code abaixo
+      </div>
+      <img id="qr-img" src="" alt="QR Code" style="width:280px;height:280px;border:3px solid #25d366;border-radius:12px;padding:8px;background:white">
+      <p style="color:#888;font-size:13px;margin-top:12px">QR Code atualiza automaticamente</p>
+    </div>
+
+    <div class="card" id="area-conectado" style="display:none">
+      <div style="text-align:center;padding:20px">
+        <span style="font-size:64px">✅</span>
+        <h2 style="color:#25d366;margin:12px 0">WhatsApp Conectado!</h2>
+        <p style="color:#666;margin-bottom:20px">O bot está ativo e monitorando os grupos.</p>
+        <button class="btn btn-vermelho" onclick="desconectar()">🔌 Desconectar</button>
+      </div>
+    </div>
+
+    <div class="card" id="area-carregando">
+      <div style="text-align:center;padding:20px">
+        <span style="font-size:48px">⏳</span>
+        <h3 style="margin:12px 0;color:#666">Iniciando bot...</h3>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ ABA: PROBLEMAS ════════════════════════════════════════ -->
+  <div id="aba-problemas" class="pagina">
+
+    <div class="form-problema">
+      <h3>➕ Adicionar Novo Problema</h3>
+      <div class="campo-form">
+        <label>Título (aparece no menu)</label>
+        <input type="text" id="novo-titulo" placeholder="Ex: Equipamento não liga">
+      </div>
+      <div class="campo-form">
+        <label>Resposta / Passos de Diagnóstico</label>
+        <textarea id="nova-resposta" placeholder="Ex:&#10;1. Verifique se o cabo de alimentação está conectado&#10;2. Teste em outra tomada&#10;3. Verifique o fusível..."></textarea>
+      </div>
+      <div class="campo-form">
+        <label>📷 Imagem (opcional — enviada junto com a resposta)</label>
+        <div class="upload-area" onclick="document.getElementById('novo-img-input').click()">
+          <input type="file" id="novo-img-input" accept="image/*" onchange="previewNovaImagem(this)">
+          <p>🖼️ Clique para selecionar uma imagem</p>
+        </div>
+        <div id="novo-img-preview"></div>
+      </div>
+      <button class="btn btn-verde" onclick="adicionarProblema()">✅ Salvar Problema</button>
+    </div>
+
+    <p class="drag-hint">Lista de problemas (numeração usada no menu do WhatsApp):</p>
+    <div id="lista-problemas">
+      <div class="empty-state">
+        <span>📭</span>
+        Nenhum problema cadastrado ainda.
+      </div>
+    </div>
+
+    <div style="margin-top:12px" id="preview-area" style="display:none">
+      <p class="preview-label">👁️ Prévia de como vai aparecer no WhatsApp:</p>
+      <div class="preview-whats" id="preview-texto"></div>
+    </div>
+  </div>
+
+  <!-- ══ ABA: CONFIGURAÇÕES ════════════════════════════════════ -->
+  <div id="aba-config" class="pagina">
+    <div class="card">
+      <div class="config-grupo">
+        <h4>Gatilho do menu</h4>
+        <label>Palavra que ativa o menu no grupo</label>
+        <input type="text" id="cfg-gatilho" placeholder="menu">
+        <p style="font-size:12px;color:#888;margin-top:6px">Técnico digita esta palavra → bot abre o menu de opções</p>
+      </div>
+
+      <div class="config-grupo">
+        <h4>Mensagens do bot</h4>
+        <div class="campo-form">
+          <label>Mensagem de boas-vindas (aparece antes do menu)</label>
+          <textarea id="cfg-boas-vindas" style="min-height:80px"></textarea>
+        </div>
+        <div class="campo-form">
+          <label>Rodapé do menu</label>
+          <input type="text" id="cfg-footer">
+        </div>
+        <div class="campo-form">
+          <label>Mensagem para opção inválida</label>
+          <input type="text" id="cfg-invalido">
+        </div>
+      </div>
+
+      <button class="btn btn-verde" onclick="salvarConfig()">💾 Salvar Configurações</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- ══ MODAL DE EDIÇÃO ══════════════════════════════════════════ -->
+<div class="overlay" id="modal-overlay">
+  <div class="modal">
+    <h3>✏️ Editar Problema</h3>
+    <input type="hidden" id="edit-id">
+    <div class="campo-form">
+      <label>Título</label>
+      <input type="text" id="edit-titulo">
+    </div>
+    <div class="campo-form">
+      <label>Resposta / Passos</label>
+      <textarea id="edit-resposta" style="min-height:150px"></textarea>
+    </div>
+    <div class="campo-form">
+      <label>📷 Imagem</label>
+      <div id="edit-img-atual"></div>
+      <div class="upload-area" onclick="document.getElementById('edit-img-input').click()" style="margin-top:8px">
+        <input type="file" id="edit-img-input" accept="image/*" onchange="uploadImagemEdicao(this)">
+        <p>🖼️ Clique para trocar a imagem</p>
+      </div>
+    </div>
+    <div class="toggle-wrap">
+      <label class="toggle">
+        <input type="checkbox" id="edit-ativo" checked>
+        <span class="toggle-slider"></span>
+      </label>
+      <span style="font-size:14px">Problema ativo (aparece no menu)</span>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-verde" onclick="salvarEdicao()">💾 Salvar</button>
+      <button class="btn btn-cinza" onclick="fecharModal()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── Auth ─────────────────────────────────────────────────────────
+const TOKEN = localStorage.getItem('auth_token');
+if (!TOKEN) window.location.href = '/login';
+
+function apiFetch(url, opts = {}) {
+  return fetch(url, {
+    ...opts,
+    headers: {
+      ...(opts.headers || {}),
+      'x-auth-token': TOKEN
+    }
+  }).then(r => {
+    if (r.status === 401) { localStorage.removeItem('auth_token'); window.location.href = '/login'; }
+    return r;
+  });
+}
+
+function sair() {
+  localStorage.removeItem('auth_token');
+  window.location.href = '/login';
+}
+
+const socket = io();
+let problemas = [];
+
+// ── Status em tempo real ────────────────────────────────────────
+socket.on('status', ({ status, qrImagem }) => {
+  atualizarStatus(status, qrImagem);
+});
+
+function atualizarStatus(status, qrImagem) {
+  const dot = document.getElementById('status-dot');
+  const texto = document.getElementById('status-texto');
+  const areaQR = document.getElementById('area-qr');
+  const areaConectado = document.getElementById('area-conectado');
+  const areaCarregando = document.getElementById('area-carregando');
+
+  areaQR.style.display = 'none';
+  areaConectado.style.display = 'none';
+  areaCarregando.style.display = 'none';
+
+  if (status === 'conectado') {
+    dot.className = 'status-dot conectado';
+    texto.textContent = 'Conectado';
+    areaConectado.style.display = 'block';
+
+  } else if (status === 'aguardando_qr') {
+    dot.className = 'status-dot aguardando';
+    texto.textContent = 'Aguardando QR';
+    areaQR.style.display = 'block';
+    if (qrImagem) {
+      document.getElementById('qr-img').src = qrImagem;
+    } else {
+      // Buscar QR do servidor se ainda não tiver a imagem
+      apiFetch('/api/bot/qr').then(r => r.json()).then(data => {
+        if (data.qr) document.getElementById('qr-img').src = data.qr;
+      });
+    }
+
+  } else {
+    dot.className = 'status-dot';
+    texto.textContent = 'Desconectado';
+    areaCarregando.style.display = 'block';
+  }
+}
+
+async function desconectar() {
+  if (!confirm('Deseja desconectar o WhatsApp?')) return;
+  await apiFetch('/api/bot/desconectar', { method: 'POST' });
+  toast('Desconectado!');
+}
+
+// ── Abas ────────────────────────────────────────────────────────
+function mudarAba(aba) {
+  document.querySelectorAll('.pagina').forEach(p => p.classList.remove('ativa'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('ativa'));
+  document.getElementById('aba-' + aba).classList.add('ativa');
+  event.target.classList.add('ativa');
+
+  if (aba === 'problemas') carregarProblemas();
+  if (aba === 'config') carregarConfig();
+}
+
+// ── Problemas ───────────────────────────────────────────────────
+async function carregarProblemas() {
+  const res = await apiFetch('/api/problemas');
+  problemas = await res.json();
+  renderizarProblemas();
+}
+
+function renderizarProblemas() {
+  const lista = document.getElementById('lista-problemas');
+  const ativos = problemas.filter(p => p.ativo);
+
+  if (problemas.length === 0) {
+    lista.innerHTML = `<div class="empty-state"><span>📭</span>Nenhum problema cadastrado ainda.</div>`;
+    document.getElementById('preview-area').style.display = 'none';
+    return;
+  }
+
+  let html = '';
+  let num = 1;
+  problemas.forEach(p => {
+    const classe = p.ativo ? '' : 'inativo';
+    const numExibir = p.ativo ? num++ : '—';
+    const thumbHtml = p.imagem
+      ? `<img class="problema-thumb" src="/uploads/${escHTML(p.imagem)}" alt="img">`
+      : '';
+    html += `
+    <div class="problema-item ${classe}">
+      <div class="problema-numero">${numExibir}</div>
+      ${thumbHtml}
+      <div class="problema-info">
+        <div class="problema-titulo">${escHTML(p.titulo)}</div>
+        <div class="problema-resposta">${escHTML(p.resposta)}</div>
+      </div>
+      <div class="problema-acoes">
+        <button class="btn btn-azul btn-sm" onclick="abrirEdicao(${p.id})">✏️</button>
+        <button class="btn btn-vermelho btn-sm" onclick="excluirProblema(${p.id})">🗑️</button>
+      </div>
+    </div>`;
+  });
+
+  lista.innerHTML = html;
+
+  // Preview
+  if (ativos.length > 0) {
+    const bv = document.getElementById('cfg-boas-vindas')?.value || '👋 Olá! Selecione o problema:';
+    let preview = bv + '\n\n';
+    ativos.forEach((p, i) => { preview += `${i+1}. ${p.titulo}\n`; });
+    preview += '\nDigite o número da opção';
+    document.getElementById('preview-texto').textContent = preview;
+    document.getElementById('preview-area').style.display = 'block';
+  }
+}
+
+function previewNovaImagem(input) {
+  const preview = document.getElementById('novo-img-preview');
+  if (!input.files[0]) { preview.innerHTML = ''; return; }
+  const url = URL.createObjectURL(input.files[0]);
+  preview.innerHTML = `
+    <div class="thumb-wrap">
+      <img src="${url}">
+      <button class="thumb-remove" onclick="limparNovaImagem()">✕</button>
+    </div>`;
+}
+
+function limparNovaImagem() {
+  document.getElementById('novo-img-input').value = '';
+  document.getElementById('novo-img-preview').innerHTML = '';
+}
+
+async function adicionarProblema() {
+  const titulo = document.getElementById('novo-titulo').value.trim();
+  const resposta = document.getElementById('nova-resposta').value.trim();
+
+  if (!titulo || !resposta) {
+    toast('Preencha o título e a resposta!', 'erro'); return;
+  }
+
+  const res = await apiFetch('/api/problemas', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ titulo, resposta })
+  });
+
+  if (res.ok) {
+    const novo = await res.json();
+
+    // Upload da imagem se selecionada
+    const imgInput = document.getElementById('novo-img-input');
+    if (imgInput.files[0]) {
+      const form = new FormData();
+      form.append('imagem', imgInput.files[0]);
+      await apiFetch(`/api/problemas/${novo.id}/imagem`, { method: 'POST', body: form });
+    }
+
+    document.getElementById('novo-titulo').value = '';
+    document.getElementById('nova-resposta').value = '';
+    limparNovaImagem();
+    toast('Problema adicionado!', 'sucesso');
+    carregarProblemas();
+  }
+}
+
+function abrirEdicao(id) {
+  const p = problemas.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('edit-id').value = p.id;
+  document.getElementById('edit-titulo').value = p.titulo;
+  document.getElementById('edit-resposta').value = p.resposta;
+  document.getElementById('edit-ativo').checked = !!p.ativo;
+  document.getElementById('edit-img-input').value = '';
+
+  const atual = document.getElementById('edit-img-atual');
+  if (p.imagem) {
+    atual.innerHTML = `
+      <div class="thumb-wrap">
+        <img src="/uploads/${escHTML(p.imagem)}">
+        <button class="thumb-remove" onclick="removerImagemEdicao(${p.id})">✕</button>
+      </div>`;
+  } else {
+    atual.innerHTML = '';
+  }
+
+  document.getElementById('modal-overlay').classList.add('aberto');
+}
+
+async function removerImagemEdicao(id) {
+  await apiFetch(`/api/problemas/${id}/imagem`, { method: 'DELETE' });
+  document.getElementById('edit-img-atual').innerHTML = '';
+  const idx = problemas.findIndex(p => p.id === id);
+  if (idx !== -1) problemas[idx].imagem = null;
+  toast('Imagem removida');
+}
+
+async function uploadImagemEdicao(input) {
+  const id = parseInt(document.getElementById('edit-id').value);
+  if (!input.files[0] || !id) return;
+
+  const form = new FormData();
+  form.append('imagem', input.files[0]);
+  const res = await apiFetch(`/api/problemas/${id}/imagem`, { method: 'POST', body: form });
+  const data = await res.json();
+
+  const atual = document.getElementById('edit-img-atual');
+  atual.innerHTML = `
+    <div class="thumb-wrap">
+      <img src="${data.url}">
+      <button class="thumb-remove" onclick="removerImagemEdicao(${id})">✕</button>
+    </div>`;
+
+  const idx = problemas.findIndex(p => p.id === id);
+  if (idx !== -1) problemas[idx].imagem = data.imagem;
+  toast('Imagem atualizada!', 'sucesso');
+}
+
+function fecharModal() {
+  document.getElementById('modal-overlay').classList.remove('aberto');
+}
+
+async function salvarEdicao() {
+  const id = document.getElementById('edit-id').value;
+  const titulo = document.getElementById('edit-titulo').value.trim();
+  const resposta = document.getElementById('edit-resposta').value.trim();
+  const ativo = document.getElementById('edit-ativo').checked ? 1 : 0;
+
+  if (!titulo || !resposta) { toast('Preencha todos os campos!', 'erro'); return; }
+
+  const res = await fetch(`/api/problemas/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ titulo, resposta, ativo })
+  });
+
+  if (res.ok) {
+    fecharModal();
+    toast('Salvo com sucesso!', 'sucesso');
+    carregarProblemas();
+  }
+}
+
+async function excluirProblema(id) {
+  const p = problemas.find(x => x.id === id);
+  if (!confirm(`Excluir "${p?.titulo}"?`)) return;
+
+  await apiFetch(`/api/problemas/${id}`, { method: 'DELETE' });
+  toast('Excluído!');
+  carregarProblemas();
+}
+
+// ── Config ──────────────────────────────────────────────────────
+async function carregarConfig() {
+  const res = await apiFetch('/api/config');
+  const cfg = await res.json();
+  document.getElementById('cfg-gatilho').value = cfg.palavra_gatilho || 'menu';
+  document.getElementById('cfg-boas-vindas').value = cfg.mensagem_boas_vindas || '';
+  document.getElementById('cfg-footer').value = cfg.mensagem_footer || '';
+  document.getElementById('cfg-invalido').value = cfg.mensagem_nao_encontrado || '';
+}
+
+async function salvarConfig() {
+  const body = {
+    palavra_gatilho: document.getElementById('cfg-gatilho').value,
+    mensagem_boas_vindas: document.getElementById('cfg-boas-vindas').value,
+    mensagem_footer: document.getElementById('cfg-footer').value,
+    mensagem_nao_encontrado: document.getElementById('cfg-invalido').value,
+  };
+
+  const res = await apiFetch('/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  if (res.ok) toast('Configurações salvas!', 'sucesso');
+}
+
+// ── Utils ────────────────────────────────────────────────────────
+function escHTML(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+let toastTimer;
+function toast(msg, tipo = '') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'visivel ' + tipo;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 3000);
+}
+
+// ── Fechar modal clicando fora ────────────────────────────────────
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) fecharModal();
+});
+
+// ── Checar status inicial ────────────────────────────────────────
+apiFetch('/api/bot/status').then(r => r.json()).then(({ status }) => {
+  atualizarStatus(status, null);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suporte Técnico — Login</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      font-family: 'Segoe UI', sans-serif;
+    }
+
+    .card {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.5);
+      animation: aparecer 0.4s ease;
+    }
+
+    @keyframes aparecer {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo-icone {
+      width: 72px;
+      height: 72px;
+      background: linear-gradient(135deg, #25d366, #128c7e);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+      margin: 0 auto 16px;
+      box-shadow: 0 8px 24px rgba(37,211,102,0.4);
+    }
+
+    .logo h1 {
+      color: white;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .logo p {
+      color: rgba(255,255,255,0.5);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+
+    .campo {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      color: rgba(255,255,255,0.7);
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    .input-wrap span {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 18px;
+      opacity: 0.5;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 14px 13px 42px;
+      background: rgba(255,255,255,0.08);
+      border: 1.5px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      color: white;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      font-family: inherit;
+    }
+
+    input::placeholder { color: rgba(255,255,255,0.25); }
+
+    input:focus {
+      border-color: #25d366;
+      background: rgba(37,211,102,0.08);
+    }
+
+    .btn-entrar {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #25d366, #128c7e);
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 20px rgba(37,211,102,0.35);
+    }
+
+    .btn-entrar:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-entrar:active { transform: translateY(0); }
+    .btn-entrar:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .erro {
+      background: rgba(255,68,68,0.15);
+      border: 1px solid rgba(255,68,68,0.4);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #ff8080;
+      font-size: 13px;
+      margin-top: 14px;
+      text-align: center;
+      display: none;
+    }
+
+    .rodape {
+      text-align: center;
+      margin-top: 28px;
+      color: rgba(255,255,255,0.2);
+      font-size: 12px;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: girar 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+      display: none;
+    }
+    @keyframes girar { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <div class="logo">
+    <div class="logo-icone">📱</div>
+    <h1>Suporte Técnico</h1>
+    <p>Painel de Gerenciamento</p>
+  </div>
+
+  <form onsubmit="entrar(event)">
+    <div class="campo">
+      <label>Usuário</label>
+      <div class="input-wrap">
+        <span>👤</span>
+        <input type="text" id="usuario" placeholder="Digite seu usuário" autocomplete="username" required>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label>Senha</label>
+      <div class="input-wrap">
+        <span>🔒</span>
+        <input type="password" id="senha" placeholder="Digite sua senha" autocomplete="current-password" required>
+      </div>
+    </div>
+
+    <button class="btn-entrar" type="submit" id="btn">
+      <span class="spinner" id="spinner"></span>
+      Entrar
+    </button>
+
+    <div class="erro" id="erro"></div>
+  </form>
+
+  <div class="rodape">Bot WhatsApp © 2025</div>
+</div>
+
+<script>
+  // Se já estiver logado, redirecionar
+  if (localStorage.getItem('auth_token')) {
+    window.location.href = '/painel';
+  }
+
+  async function entrar(e) {
+    e.preventDefault();
+    const usuario = document.getElementById('usuario').value.trim();
+    const senha = document.getElementById('senha').value;
+    const btn = document.getElementById('btn');
+    const spinner = document.getElementById('spinner');
+    const erro = document.getElementById('erro');
+
+    btn.disabled = true;
+    spinner.style.display = 'inline-block';
+    erro.style.display = 'none';
+
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario, senha })
+      });
+
+      if (res.ok) {
+        const token = btoa(`${usuario}:${senha}`);
+        localStorage.setItem('auth_token', token);
+        window.location.href = '/painel';
+      } else {
+        erro.textContent = '❌ Usuário ou senha incorretos';
+        erro.style.display = 'block';
+        document.getElementById('senha').value = '';
+        document.getElementById('senha').focus();
+      }
+    } catch {
+      erro.textContent = '❌ Erro de conexão. Tente novamente.';
+      erro.style.display = 'block';
+    }
+
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+</script>
+
+</body>
+</html>
